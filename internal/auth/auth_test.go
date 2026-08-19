@@ -56,3 +56,26 @@ func TestExpiredSessionAndRoleGuard(t *testing.T) {
 		t.Fatalf("expected forbidden, got %v", err)
 	}
 }
+
+func TestLogoutRevocationSurvivesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "auth.json")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 8, 19, 12, 0, 0, 0, time.UTC)
+	_, token, _, err := st.Login("prosecutor", "prosecutor-demo", time.Hour, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Logout(token, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restarted.Resolve(token, now.Add(2*time.Minute)); !errors.Is(err, ErrSessionRevoked) {
+		t.Fatalf("revoked token became usable after restart: %v", err)
+	}
+}

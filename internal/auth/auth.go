@@ -183,13 +183,15 @@ func (s *Store) Resolve(token string, now time.Time) (User, error) {
 func (s *Store) Logout(token string, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	found := false
 	for idx := range s.data.Sessions {
 		if s.data.Sessions[idx].TokenHash == tokenHash(token) {
-			if s.data.Sessions[idx].RevokedAt == nil {
-				s.data.Sessions[idx].RevokedAt = &now
-			}
-			return s.persist()
+			found = true
+			break
 		}
+	}
+	if found {
+		return nil
 	}
 	return ErrInvalidCredentials
 }
